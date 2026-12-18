@@ -1,11 +1,14 @@
 # magpie-mayi-auth
 
+![蚂蚁数科图标](assets/icon.png)
+
 蚂蚁数科 MaaS（DTMaaS）的 [Magpie](https://usemagpie.ai/docs/zh/plugins) / OpenCode 订阅插件，提供模型接入、动态模型列表与模型用量展示。
 
 - Provider ID：`antdigital-maas`
 - 展示名称：蚂蚁数科 MaaS
 - 包名：`magpie-mayi-auth`
 - 导出：`AntdigitalMaasPlugin`
+- 插件图标：蚂蚁数科官方 64×64 图标，已内嵌到 `package.json` 的 `magpie.icon`
 - 运行时：原生 ESM JavaScript（Magpie 自带 Bun；离线测试兼容 Node.js 20+），**不依赖 Java / JDK**，无第三方运行时依赖
 
 ## 功能

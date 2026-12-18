@@ -216,6 +216,7 @@ com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0
 | 导出函数 | `AntdigitalMaasPlugin` |
 | provider ID | `antdigital-maas` |
 | 展示名称 | `蚂蚁数科 MaaS` |
+| 插件图标 | `assets/icon.png`（64×64 PNG，以 data URI 写入 `package.json` 的 `magpie.icon`） |
 | 推理 base URL | `https://maas-api.antdigital.com/v1` |
 | 协议适配器 | `@ai-sdk/openai-compatible` |
 | GitHub 仓库 | <https://github.com/chu032425/magpie-mayi-auth> |
@@ -532,6 +533,8 @@ Query 参数：
 ```text
 .
 ├── index.mjs                 # 插件入口，导出 AntdigitalMaasPlugin
+├── assets/
+│   └── icon.png              # 蚂蚁数科 64×64 图标（同时内嵌到 package.json 的 magpie.icon）
 ├── src/
 │   ├── constants.mjs         # Endpoint、Provider ID、默认值
 │   ├── errors.mjs            # MaasPluginError 错误类型
