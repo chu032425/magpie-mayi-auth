@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import {
   CONSOLE_API_KEY_URL,
+  CONSOLE_TOKEN_PLAN_URL,
   CONSOLE_USAGE_URL,
   DEFAULT_MAX_RETRIES,
   DEFAULT_RETRY_BASE_DELAY_MS,
   INFERENCE_BASE_URL,
   LOGIN_REQUEST_TIMEOUT_MS,
   PROVIDER_ID,
+  TOKEN_PLAN_LABEL,
 } from "./constants.mjs";
 import { fetchModelCatalog, formatModelError } from "./models.mjs";
 import { queryUsagePage } from "./openapi-client.mjs";
@@ -210,6 +212,11 @@ export function buildConsoleActions(magpie, options) {
       labels: { zh: "打开用量页" },
     },
     {
+      id: "open-token-plan",
+      label: "Open Token Plan",
+      labels: { zh: "打开 Token Plan 页" },
+    },
+    {
       id: "open-api-keys",
       label: "Open API keys",
       labels: { zh: "打开 API Key 页" },
@@ -246,6 +253,7 @@ export function createAuthHooks({ magpie, options, dependencies = {} }) {
 
   function usageError(message) {
     return {
+      plan: TOKEN_PLAN_LABEL,
       error: message,
       windows: [],
       signIn: "kept",
@@ -314,6 +322,7 @@ export function createAuthHooks({ magpie, options, dependencies = {} }) {
           },
         );
         const result = {
+          plan: TOKEN_PLAN_LABEL,
           windows: buildMagpieUsageWindows(snapshot, options),
           ...(actions ? { actions } : {}),
         };
@@ -373,6 +382,9 @@ export function createAuthHooks({ magpie, options, dependencies = {} }) {
     },
     async action(_getAuth, _provider, context = {}) {
       if (context.id === "open-usage") return { url: CONSOLE_USAGE_URL };
+      if (context.id === "open-token-plan") {
+        return { url: CONSOLE_TOKEN_PLAN_URL };
+      }
       if (context.id === "open-api-keys") return { url: CONSOLE_API_KEY_URL };
       throw new Error("未知的卡片操作。");
     },

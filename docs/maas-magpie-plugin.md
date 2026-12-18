@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已实现 v0.1.0（`magpie-mayi-auth`） |
+| 状态 | 已实现 v0.1.2（`magpie-mayi-auth`） |
 | 日期 | 2026-12-18 |
 | 目标 | Magpie 订阅插件（兼容 OpenCode v1 插件接口） |
 | 运行时 | Magpie 的 Bun 插件宿主；测试兼容 Node.js 20+，不依赖 Java/JDK |
@@ -25,11 +25,11 @@
 | 模型调用 | 支持 OpenAI 兼容 Chat Completions | `@ai-sdk/openai-compatible` + API Key |
 | 模型列表 | 支持 OpenAI / Anthropic 两种兼容接口，仅接受 API Key | 动态拉取并转换为 Magpie 模型 |
 | 模型用量 | AK/SK 调 OpenAPI `antdigital.dtmaas.apikey.usage.query` | JS 直接签名调用，不需要 Java SDK |
-| 计费与额度单位 | Token Plan for Agent 使用 Credits；Token Plan 使用调用次数；按量付费使用 CNY/余额 | 单位按套餐映射，不能把 Token 直接标成 Credits |
+| 计费与额度单位 | Token Plan for Agent 使用 Credit（官方文档亦称 Credits）；Token Plan 使用调用次数；按量付费使用 CNY/余额 | 当前按 Token Plan for Agent（Credit）标注套餐，不能把 Token 直接标成 Credit |
 | API Key 明文/创建/重置 | 未发现公开 API；控制台人工获取 | 登录时手动填写 |
 | `tokenId` | 用量接口必需；未发现由 API Key 自动解析的公开 API | 登录时手动填写 `token-xxx` |
-| 账号总额度、剩余额度 | 未发现公开 API | 不展示；仅展示已观测调用次数与 Token 用量 |
-| 消费金额、Credits 扣减 | 用量接口明确不返回 Credits/费用 | 当前版本不计算 Credit 或费用，仅展示 Token |
+| 账号总额度、剩余额度 | 未发现公开 API | 不展示数值；标注 Credit 并引导到控制台查看 |
+| 消费金额、Credits 扣减 | 用量接口明确不返回 Credit/费用 | 当前版本不计算或伪造 Credit/费用，仅展示真实 Token 并提供控制台入口 |
 | Java/JDK | 官方示例和 SDK 基于 Java | 全部用 JS 实现，开发、运行、测试均不需要 JDK |
 
 ### 1.2 关键结论
@@ -38,7 +38,7 @@
 - **官方 Java SDK 没有额外业务能力。** `openapi-antdigital-dtmaas:1.0.0` 只暴露 `queryApikeyUsage` / `queryApikeyUsageEx`，对应唯一 action `antdigital.dtmaas.apikey.usage.query`，不包含模型列表、API Key 管理、余额或账单接口。
 - **API Key 必须手动填写。** 控制台前端存在若干私有接口，但依赖浏览器 IAM 登录态，部分接口还要求未公开的签名请求头，不能作为插件的稳定依赖。
 - **`tokenId` 实际上也是第四个必填项。** 创建、调用模型用 API Key；查询用量用 AK/SK 认证，并通过 `tokenId` 指定要查哪个 API Key。三者不能互相替代。
-- **账户总额度无法通过公开 API 获得。** 用量接口只统计某个 API Key 在一段时间内的模型调用次数和 Token，不返回账户余额、套餐总额度或 Credits。本次需求不涉及 Token Plan，插件首版确定只按 Token 明细展示，不估算 Credit，也不展示总额度。
+- **账户总额度无法通过公开 API 获得。** 用量接口只统计某个 API Key 在一段时间内的模型调用次数和 Token，不返回账户余额、套餐总额度或 Credit。用户实际使用 Token Plan for Agent（预付费，单位 Credit）；插件会在卡片标注该套餐与 Credit 单位并提供控制台入口，但数值只展示真实 Token 与调用次数，不估算或伪造 Credit。
 
 ## 2. 调研结果
 
@@ -130,7 +130,7 @@
 - 按量付费以 CNY 和账户余额结算；
 - 无论何种计费方式，`antdigital.dtmaas.apikey.usage.query` 返回的 Token 数与调用次数都不是 Credits 扣减；模型列表的 `priceInfo` 是 CNY 阶梯价，也不是 Credit 单价。
 
-因此，当账号属于 Token Plan for Agent 时，官方单位应使用 `Credit`；但只有接入官方 Credits 数据源才能展示真实 Credit，不能把 Token 数改个标签当作 Credit。本次需求不涉及 Token Plan，首版直接按 Token 明细展示。
+因此，当账号属于 Token Plan for Agent 时，官方单位应使用 `Credit`；用户当前使用的正是该预付费套餐。由于公开接口只能提供 Token 与调用次数，插件在卡片上明确标注套餐与 Credit 单位并给出控制台入口，但不把 Token 数改标签当作 Credit，也不展示或估算真实额度。
 
 #### 权限说明中的差异
 
@@ -196,6 +196,7 @@ com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0
 - 动态模型列表；
 - 通过 OpenAI 兼容接口转发模型请求；
 - 查询并展示最近 N 天的模型调用次数与 Token 用量；
+- 展示 Token Plan for Agent（Credit）套餐标签与只读计费说明；
 - 用量卡片上的只读操作按钮（打开控制台）；
 - 凭据脱敏、超时、重试、错误提示、单元测试。
 
@@ -256,8 +257,10 @@ com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0
 
 当前公开接口下，卡片只展示能够证明的数据（所有窗口均设置 `aside: true`）：
 
+- 套餐标签：卡片标题显示 `Token Plan for Agent · Credit`；
 - 统计窗口：默认最近 7 天，可配置为 1 到 90 天；
 - 汇总：调用次数、总 Token、输入 Token、输出 Token、缓存 Token；
+- Credit 说明窗口：`Credit 额度`，显示 `Token Plan for Agent（预付费）· 计费单位 Credit · 公开接口不返回总额度、Credit 余额或扣减，请在控制台查看`；
 - 按模型分组：每个模型的调用次数与上述 Token 指标；
 - 时间说明：明确“截至”时间和“数据可能有汇总延迟”；
 - 非 Token 模型：只显示调用次数，并标注“Token 不适用”，不显示为 0；
@@ -266,19 +269,26 @@ com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0
 
 单位策略（已确认）：
 
-- 当前用户不使用 Token Plan；首版卡片以 **Token** 和调用次数为展示单位；
-- 不估算 Credits，不展示“预计 Credits”，也不展示任何总额度或余额；
-- Token Plan for Agent 的官方单位是 Credits，Magpie 也支持 `unit: "Credits"`、`amount` / `limit` 或 `balance`，但只有未来接入官方 Credits 数据源后才启用；
+- 当前用户使用 Token Plan for Agent（预付费），官方计费单位是 **Credit**；
+- 卡片通过 `plan` 字段与说明窗口明确显示套餐与 Credit 单位，但数值仍以 **Token** 和调用次数为展示单位；
+- 公开接口不返回 Credit 总额度、余额或扣减，因此不估算、不展示“预计 Credit”，也不把 Token 改名成 Credit；
+- Magpie 支持 `unit: "Credit"`、`amount` / `limit` 或 `balance`，但只有未来接入官方 Credit 数据源后才启用；
 - 即使未来增加 Credit 展示，也不会用 Token 数直接改名或按不可靠倍率冒充官方额度。
 
 当前公开接口下的 Magpie 返回值示意（实际窗口名与文案以 `src/usage.mjs` 为准）：
 
 ```json
 {
+  "plan": "Token Plan for Agent · Credit",
   "windows": [
     {
       "name": "模型用量（近 7 天）",
       "display": "调用 789 次 · 1,234,567 tokens（输入 800,000 / 输出 300,000 / 缓存 134,567） · 截至 12-18 10:00（北京时间，不含结束时刻；可能有汇总延迟）",
+      "aside": true
+    },
+    {
+      "name": "Credit 额度",
+      "display": "Token Plan for Agent（预付费）· 计费单位 Credit · 公开接口不返回总额度、Credit 余额或扣减，请在控制台查看",
       "aside": true
     },
     {
@@ -292,16 +302,16 @@ com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0
 
 映射原则：
 
-- 所有用量窗口都设置 `aside: true`，确保它们只是展示，不参与 Magpie 的账号健康度、限额或路由排序。
+- 所有窗口都设置 `aside: true`，确保它们只是展示，不参与 Magpie 的账号健康度、限额或路由排序。
 - 不传 `used`、`amount`、`limit`、`balance`，除非未来接入有官方依据的额度接口。
-- 不传 `plan`、`until`、`renew`、`resets`，因为用量接口无法判断套餐类型、周期或重置次数。
+- `plan` 固定为 `Token Plan for Agent · Credit`（属于当前版本的套餐展示说明，不代表接口探测结果）；不传 `until`、`renew`、`resets`，因为用量接口无法判断套餐周期或重置次数。
 - 默认展示全部模型；若模型数量过多，可通过选项 `maxModelWindows`（默认 10）限制顶部模型数量，并把剩余项合并为“其他模型”，避免卡片过长。
-- 查询失败时返回 `{ "error": "脱敏后的可操作错误", "windows": [], "signIn": "kept" }`，不阻断模型调用。
+- 查询失败时返回 `{ "plan": "Token Plan for Agent · Credit", "error": "脱敏后的可操作错误", "windows": [], "signIn": "kept" }`，不阻断模型调用。
 
 卡片操作：
 
-- 仅当 `magpie?.cardActions === true` 且 `includeConsoleActions !== false` 时，`auth.usage` 返回“打开用量页”“打开 API Key 页”两个只读按钮。
-- `auth.action` 只返回固定控制台链接：`https://maas.antdigital.com/console/usage` 与 `https://maas.antdigital.com/console/apiKey`，不执行写操作。
+- 仅当 `magpie?.cardActions === true` 且 `includeConsoleActions !== false` 时，`auth.usage` 返回“打开用量页”“打开 Token Plan 页”“打开 API Key 页”三个只读按钮。
+- `auth.action` 只返回固定控制台链接：`https://maas.antdigital.com/console/usage`、`https://maas.antdigital.com/console/token-plan-agent` 与 `https://maas.antdigital.com/console/apiKey`，不执行写操作。
 - 未提供 `magpie.cardActions` 或版本不支持时，不返回 `actions`，保持兼容。
 
 ## 4. 技术设计
@@ -314,7 +324,7 @@ com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0
 | `auth.methods` + `authorize` | 收集四项凭证，校验 API Key + 一次只读用量查询 |
 | `auth.loader` | 按账号返回 `{ baseURL, apiKey }`，模型请求只使用 MaaS API Key |
 | `provider.models` | 按账号用 API Key 拉取模型；可选补全元数据 |
-| `auth.usage` | 只在账号作用域内用 AK/SK 与 `tokenId` 拉取用量，返回只读窗口 |
+| `auth.usage` | 只在账号作用域内用 AK/SK 与 `tokenId` 拉取用量，返回 Token Plan 套餐标签、只读窗口与可选控制台操作 |
 | `auth.action` | 仅在 `magpie.cardActions` 为 true 时返回控制台链接 |
 | `auth.refresh` / `auth.checkin` | 不实现；API Key、AK/SK 没有 OAuth 刷新或签到能力 |
 | middleware / agent / gateway | 不涉及，本插件只做供应商接入与额度展示 |
@@ -605,7 +615,7 @@ Query 参数：
 
 AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐式读取，统一由 Magpie 登录流程管理。
 
-## 5. 额度展示方案（已确认：只展示 Token 明细）
+## 5. 额度展示方案（Token Plan for Agent：标注 Credit，不伪造额度）
 
 ### 5.1 公开接口能够证明什么
 
@@ -625,19 +635,20 @@ AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐
 
 ### 5.2 已选方案
 
-本次需求已确认不涉及 Token Plan，首版采用“只展示可观测 Token 用量”：
+用户实际使用 Token Plan for Agent（预付费，单位 Credit），但公开接口只能提供可观测的 Token 用量。因此采用“标注 Credit 套餐，只展示真实 Token 与调用次数”：
 
+- 卡片 `plan` 显示 `Token Plan for Agent · Credit`，并增加 `Credit 额度` 说明窗口；
 - 展示调用次数、总 Token、输入/输出/缓存 Token，以及按模型明细；
-- 在 Magpie 支持卡片操作时保留控制台链接，方便查看账号侧的真实账单或余额；
-- 不设置 `balance`、`used`、`amount`、`limit`，所有用量窗口都设置 `aside: true`；
-- 不实现 Credit 估算，不提供自填参考预算，不调用控制台私有接口。
+- 在 Magpie 支持卡片操作时提供“打开用量页”“打开 Token Plan 页”“打开 API Key 页”三个只读链接，方便查看官方总额度、Credit 余额与账单；
+- 不设置 `balance`、`used`、`amount`、`limit`，所有窗口都设置 `aside: true`；
+- 不实现 Credit 估算，不把 Token 换算成 Credit，不提供自填参考预算，不调用控制台私有接口。
 
 ### 5.3 未来扩展点
 
 将“数据获取”和“Magpie 展示映射”解耦：
 
-- 现在：`UsageSnapshot` 只有已观测的调用次数和 Token；
-- 以后若需要支持 Token Plan for Agent 或出现官方 Credit 额度接口：新增适配器填充 `quota` / `balance` / `credits` 字段，再映射到 Magpie 的 `balance` 或 `used + limit`，并保留 `unit: "Credits"`；
+- 现在：已按 Token Plan for Agent 展示套餐标签与 Credit 说明，但 `UsageSnapshot` 仍只有已观测的调用次数和 Token；
+- 以后若出现官方 Credit 额度接口：新增适配器填充 `quota` / `balance` / `credits` 字段，再映射到 Magpie 的 `balance` 或 `used + limit`，并保留 `unit: "Credit"`；
 - 在没有官方来源之前，不增加估算或总额度展示。
 
 ## 6. 安全设计
@@ -667,8 +678,8 @@ AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐
 | `test/time.test.mjs` | 8 | 10:02–10:18 对齐、整 5 分钟边界、当前时刻退一个区间、7 天默认与 90 天上限、最近 3 个自然月裁剪、月末日期、跨日、登录校验窗口 |
 | `test/openapi-client.test.mjs` | 14 | 签名 POST 与响应字段、`req_msg_id` 回退、HTTP 200 但 `result_code != OK`、非法 JSON、缺 `response`、401/403/429/500、`Retry-After`、超时、取消与重试中断、错误分类与脱敏 |
 | `test/models.test.mjs` | 15 | OpenAI 主列表去重、Anthropic 补全分页、游标重复、补全失败降级、401/403 与 429 重试、非法响应、字段映射、不写 `cost`/`free`、图像/视频/语音/嵌入/重排分类、显式能力字段、错误脱敏 |
-| `test/usage.test.mjs` | 13 | 多页 `total`、snake_case/camelCase 字段、跨页去重、空页与非 Token 模型、后页失败保留部分结果、首页失败、页数上限截断、取消传播、数值 `0` 与 `null`、汇总文案、`aside` 窗口与“其他模型”、错误分类 |
-| `test/plugin.test.mjs` | 16 | 入口导出、options 归一化、provider 注册不覆盖、四项 prompt 与输入校验、登录双校验与凭证隔离、取消、loader、动态模型与 401/403 标记、usage 缓存与并发去重、错误保留登录态、缺失 metadata、卡片操作开关与 URL |
+| `test/usage.test.mjs` | 13 | 多页 `total`、snake_case/camelCase 字段、跨页去重、空页与非 Token 模型、后页失败保留部分结果、首页失败、页数上限截断、取消传播、数值 `0` 与 `null`、汇总文案、Credit 说明窗口、`aside` 窗口与“其他模型”、错误分类 |
+| `test/plugin.test.mjs` | 16 | 入口导出、options 归一化、provider 注册不覆盖、四项 prompt 与输入校验、登录双校验与凭证隔离、取消、loader、动态模型与 401/403 标记、Token Plan 标签、usage 缓存与并发去重、错误保留登录态、缺失 metadata、三个卡片操作开关与 URL |
 
 测试使用明确构造的合成凭证（如 `["unit","api","key","0001"].join("-")`），不读取环境变量或本机 Magpie 配置。
 
@@ -690,7 +701,7 @@ AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐
 - 模型列表来自 API Key，模型调用只使用 API Key。
 - 用量查询使用 AK/SK + `tokenId`，所有时间、分页、空值规则符合本文档。
 - `auth.usage` 不伪造总额度，不把未知 `used` 写成 0，不参与 Magpie 路由。
-- 卡片单位为 Token 和调用次数，不出现 Credits 或估算额度。
+- 卡片显示 `Token Plan for Agent · Credit` 套餐标签与 Credit 说明窗口，但数值只用真实 Token 与调用次数；不出现伪造的 Credit 余额、总额度或估算值。
 - 用量查询失败不影响模型调用和模型列表。
 - 自动化测试在隔离环境中通过；错误日志和测试快照中无真实密钥。
 - 本机 Magpie 能加载插件并注册 `antdigital-maas`；真实模型调用与用量卡片核对待接入真实账号后完成。
@@ -703,17 +714,17 @@ AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐
 | M1 | OpenAPI 签名与客户端 | `sign.mjs`、`openapi-client.mjs`、黄金向量测试 | 已完成 |
 | M2 | 插件核心 | `index.mjs`、`plugin.mjs`、`auth.mjs`、模型列表、用量映射 | 已完成 |
 | M3 | 错误处理与安全 | `http.mjs`、`redact.mjs`、重试、超时、缓存、脱敏、失败降级 | 已完成 |
-| M4 | 验证与打包 | 68 项离线测试、Magpie 沙箱加载冒烟、README 使用说明 | 已完成（真实账号联调待进行） |
-| M5 | 未来扩展 | 官方 Credit 适配、价格展示、额外配置项（后续需求） | 待后续需求 |
+| M4 | 验证与打包 | 72 项离线测试、Magpie 沙箱加载冒烟、README 使用说明 | 已完成（真实账号联调待进行） |
+| M5 | 未来扩展 | 官方 Credit 数据源适配、价格展示、额外配置项（后续需求） | 待后续需求 |
 
 ## 9. 实现说明与已知限制
 
 1. **四项凭证均手动填写**：登录采集 MaaS API Key、AK、SK、API Key ID（`tokenId`，格式 `token-xxx`）。公开文档没有用 AK/SK 自动获取 API Key 明文或 `tokenId` 的接口；控制台私有接口依赖浏览器 IAM 登录态，未纳入插件。
-2. **用量展示范围**：只展示调用次数与 Token 明细，不估算 Credits，不展示总额度、余额或账单金额（用户已确认不使用 Token Plan 方案，采用 Token 明细展示）。
+2. **用量展示范围**：用户实际使用 Token Plan for Agent（预付费，单位 Credit）；卡片显示套餐标签与 Credit 说明，但公开接口只返回调用次数与 Token，不返回 Credit 总额度、余额或扣减，因此不估算或展示 Credit 数值，并提供控制台入口。
 3. **默认统计窗口**：默认最近 7 天，可通过 `usageWindowDays` 配置为 1–90 天；超过最近 3 个自然月时自动缩短并在卡片中提示。
 4. **模型卡片数量**：默认展示按总 Token 降序排序的前 10 个模型，其余合并为“其他模型（N 个）”；`maxModelWindows: 0` 表示不限制。
 5. **价格与免费模型**：不展示价格（CNY 阶梯 `priceInfo` 不映射为 Magpie USD `cost`）；不设置 `free: true`，因为公开模型列表没有可靠的免费判定字段。
-6. **真实账号联调**：当前环境没有 API Key 与 `tokenId`，未执行真实 MaaS 调用；已完成 68 项离线测试、敏感信息扫描与 Magpie 沙箱加载验证。
+6. **真实账号联调**：当前环境没有 API Key 与 `tokenId`，未执行真实 MaaS 调用；已完成 72 项离线测试、敏感信息扫描与 Magpie 沙箱加载验证。
 7. **响应签名**：当前依赖 HTTPS 与 `result_code` 校验，未实现网关响应签名校验。
 
 ## 10. 参考资料
@@ -724,4 +735,5 @@ AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐
 - MaaS 查询模型用量：<https://maas.antdigital.com/docs/platform-api/query-api-usage>
 - MaaS 获取 AK/SK 指南：<https://maas.antdigital.com/docs/platform-api/get-ak-sk>
 - MaaS 获取 API Key：<https://maas.antdigital.com/docs/console/api-key>
+- MaaS Token Plan for Agent 控制台：<https://maas.antdigital.com/console/token-plan-agent>
 - AntChain Java SDK：`com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0`（源码审计版本）

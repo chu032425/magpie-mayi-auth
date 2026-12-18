@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = "magpie-mayi-auth";
-export const PACKAGE_VERSION = "0.1.1";
+export const PACKAGE_VERSION = "0.1.2";
 export const USER_AGENT = `${PACKAGE_NAME}/${PACKAGE_VERSION}`;
 
 export const PROVIDER_ID = "antdigital-maas";
@@ -18,8 +18,14 @@ export const USAGE_PRODUCT_INSTANCE_ID = "dtmaas-prod";
 
 export const CONSOLE_USAGE_URL =
   "https://maas.antdigital.com/console/usage";
+export const CONSOLE_TOKEN_PLAN_URL =
+  "https://maas.antdigital.com/console/token-plan-agent";
 export const CONSOLE_API_KEY_URL =
   "https://maas.antdigital.com/console/apiKey";
+
+export const TOKEN_PLAN_NAME = "Token Plan for Agent";
+export const TOKEN_PLAN_UNIT = "Credit";
+export const TOKEN_PLAN_LABEL = `${TOKEN_PLAN_NAME} · ${TOKEN_PLAN_UNIT}`;
 
 export const FIVE_MINUTES_MS = 5 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;

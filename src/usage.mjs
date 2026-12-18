@@ -2,6 +2,8 @@ import {
   DEFAULT_MAX_MODEL_WINDOWS,
   DEFAULT_MAX_RETRIES,
   DEFAULT_RETRY_BASE_DELAY_MS,
+  TOKEN_PLAN_NAME,
+  TOKEN_PLAN_UNIT,
   USAGE_MAX_PAGES,
   USAGE_PAGE_SIZE,
   USAGE_REQUEST_TIMEOUT_MS,
@@ -208,6 +210,11 @@ export function buildMagpieUsageWindows(snapshot, options = {}) {
     {
       name: `模型用量（近 ${window.effectiveDays} 天）`,
       display: summary,
+      aside: true,
+    },
+    {
+      name: "Credit 额度",
+      display: `${TOKEN_PLAN_NAME}（预付费）· 计费单位 ${TOKEN_PLAN_UNIT} · 公开接口不返回总额度、${TOKEN_PLAN_UNIT} 余额或扣减，请在控制台查看`,
       aside: true,
     },
   ];

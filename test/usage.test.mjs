@@ -508,14 +508,19 @@ test("buildMagpieUsageWindows returns aside-only display windows and aggregates 
   };
 
   const windows = buildMagpieUsageWindows(snapshot, { maxModelWindows: 1 });
-  assert.equal(windows.length, 3);
+  assert.equal(windows.length, 4);
   assert.equal(windows[0].name, "模型用量（近 7 天）");
   assert.match(windows[0].display, /截至 12-18 10:05/);
   assert.match(windows[0].display, /北京时间/);
   assert.match(windows[0].display, /不含结束时刻/);
   assert.match(windows[0].display, /可能有汇总延迟/);
-  assert.equal(windows[1].name, "zero-token");
-  assert.equal(windows[2].name, "其他模型（2 个）");
+  assert.equal(windows[1].name, "Credit 额度");
+  assert.match(windows[1].display, /Token Plan for Agent（预付费）/);
+  assert.match(windows[1].display, /计费单位 Credit/);
+  assert.match(windows[1].display, /公开接口不返回总额度/);
+  assert.match(windows[1].display, /请在控制台查看/);
+  assert.equal(windows[2].name, "zero-token");
+  assert.equal(windows[3].name, "其他模型（2 个）");
 
   for (const item of windows) {
     assert.equal(item.aside, true);
@@ -526,7 +531,7 @@ test("buildMagpieUsageWindows returns aside-only display windows and aggregates 
   }
 
   const unlimited = buildMagpieUsageWindows(snapshot, { maxModelWindows: 0 });
-  assert.equal(unlimited.length, 4);
+  assert.equal(unlimited.length, 5);
   assert.equal(
     unlimited.some((item) => item.name.startsWith("其他模型")),
     false,
@@ -547,6 +552,7 @@ test("buildMagpieUsageWindows explains empty and clipped results", () => {
   });
   assert.match(completeEmpty[0].display, /当前范围无用量记录/);
   assert.equal(completeEmpty[0].aside, true);
+  assert.equal(completeEmpty[1].name, "Credit 额度");
 
   const partialEmpty = buildMagpieUsageWindows({
     window: emptyWindow,

@@ -473,10 +473,15 @@ test("auth.usage caches results and deduplicates concurrent refreshes", async ()
 
   const first = await plugin.auth.usage(getAuth);
   assert.equal(fetchCount, 1);
+  assert.equal(first.plan, "Token Plan for Agent · Credit");
   assert.equal(first.windows[0].name, "模型用量（近 7 天）");
   assert.match(first.windows[0].display, /调用 2 次 · 2,000 tokens/);
-  assert.equal(first.windows[1].name, "qwen3.8");
-  assert.match(first.windows[1].display, /调用 2 次 · 2,000 tokens/);
+  assert.equal(first.windows[1].name, "Credit 额度");
+  assert.match(first.windows[1].display, /Token Plan for Agent（预付费）/);
+  assert.match(first.windows[1].display, /计费单位 Credit/);
+  assert.match(first.windows[1].display, /请在控制台查看/);
+  assert.equal(first.windows[2].name, "qwen3.8");
+  assert.match(first.windows[2].display, /调用 2 次 · 2,000 tokens/);
   assert.equal("signIn" in first, false);
   assert.equal("actions" in first, false);
   for (const window of first.windows) {
@@ -541,6 +546,7 @@ test("auth.usage returns safe errors with kept sign-in state and caches failures
   const getAuth = async () => savedAuth();
 
   const first = await plugin.auth.usage(getAuth);
+  assert.equal(first.plan, "Token Plan for Agent · Credit");
   assert.deepEqual(first.windows, []);
   assert.equal(first.signIn, "kept");
   assert.equal("actions" in first, false);
@@ -610,7 +616,7 @@ test("auth.usage exposes console actions only when card actions are supported", 
       { cardActions: true },
       { includeConsoleActions: true },
     ).map((action) => action.id),
-    ["open-usage", "open-api-keys"],
+    ["open-usage", "open-token-plan", "open-api-keys"],
   );
 
   const plugin = createPlugin(
@@ -619,13 +625,19 @@ test("auth.usage exposes console actions only when card actions are supported", 
     pluginDependencies(fetchImpl),
   );
   const result = await plugin.auth.usage(getAuth);
-  assert.equal(result.actions.length, 2);
+  assert.equal(result.actions.length, 3);
   assert.equal(result.actions[0].id, "open-usage");
   assert.equal(result.actions[0].labels.zh, "打开用量页");
-  assert.equal(result.actions[1].id, "open-api-keys");
+  assert.equal(result.actions[1].id, "open-token-plan");
+  assert.equal(result.actions[1].labels.zh, "打开 Token Plan 页");
+  assert.equal(result.actions[2].id, "open-api-keys");
   assert.deepEqual(
     await plugin.auth.action(getAuth, {}, { id: "open-usage" }),
     { url: "https://maas.antdigital.com/console/usage" },
+  );
+  assert.deepEqual(
+    await plugin.auth.action(getAuth, {}, { id: "open-token-plan" }),
+    { url: "https://maas.antdigital.com/console/token-plan-agent" },
   );
   assert.deepEqual(
     await plugin.auth.action(getAuth, {}, { id: "open-api-keys" }),

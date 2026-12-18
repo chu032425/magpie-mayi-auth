@@ -18,7 +18,8 @@
 - 按模型 ID、显示名和接口能力字段识别模型类型，为图像、视频、语音合成与语音识别模型写入对应的 Magpie 能力，使其出现在供应商编辑器的“图像模型 / 视频模型 / 语音”分类中，而不是只落在“其他”分组。
 - 使用 AK/SK 本地生成 `HmacSHA1` 签名，调用 OpenAPI `antdigital.dtmaas.apikey.usage.query` 查询指定 API Key ID（`tokenId`）的用量。
 - 在 Magpie 卡片中展示最近 N 天的调用次数、总 Token、输入/输出/缓存 Token，以及按模型明细。
-- 仅在 Magpie 支持卡片操作时提供“打开用量页”和“打开 API Key 页”两个只读链接。
+- 按 Token Plan for Agent（预付费）套餐显示 `Token Plan for Agent · Credit` 标签与 Credit 计费说明；因公开接口不返回 Credit 额度，提供控制台入口查看真实总额度与余额。
+- 仅在 Magpie 支持卡片操作时提供“打开用量页”“打开 Token Plan 页”“打开 API Key 页”三个只读链接。
 
 ## 登录凭证
 
@@ -58,10 +59,12 @@ magpie plugin login antdigital-maas
 
 ## 卡片展示内容
 
+- 套餐标签：`Token Plan for Agent · Credit`（通过 Magpie 的 `plan` 字段显示在卡片标题旁）。
 - 汇总窗口：`模型用量（近 N 天）`，展示调用次数、总 Token、输入/输出/缓存 Token，以及北京时间“截至”时间、汇总延迟提示。
+- Credit 说明窗口：`Credit 额度`，明确显示 `Token Plan for Agent（预付费）· 计费单位 Credit · 公开接口不返回总额度、Credit 余额或扣减，请在控制台查看`。
 - 模型窗口：按总 Token 降序（其次调用次数降序）展示各模型的调用次数与 Token 明细；超过上限的模型合并为“其他模型”。
-- 所有用量窗口均设置 `aside: true`，不传 `used`、`amount`、`limit`、`balance`、`unit`，不参与 Magpie 限额判断或账号路由。
-- 不估算 Credits，不展示账户总额度或余额。
+- 所有窗口均设置 `aside: true`，不传 `used`、`amount`、`limit`、`balance`、`unit`，不参与 Magpie 限额判断或账号路由。
+- 不把 Token 换算或改标为 Credit，不展示或估算账户总额度、Credit 余额或扣减；这些数据需点击卡片上的“打开 Token Plan 页”到控制台查看。
 - 非 Token 计量模型显示“Token 不适用”，不会把空值当成 `0`；未取完全部分页时明确标注“未完整加载”。
 - 用量查询失败时返回脱敏错误信息与 `windows: []`，并保持 `signIn: "kept"`，不影响模型列表与模型调用。
 
@@ -80,8 +83,8 @@ magpie plugin login antdigital-maas
 ## 能力与限制
 
 - 官方 Java SDK `com.antgroup.antchain.openapi:openapi-antdigital-dtmaas:1.0.0` 只有 `antdigital.dtmaas.apikey.usage.query` 一个业务能力，没有模型列表、API Key 管理、账单或额度接口；本插件用 Node 内置 `fetch` 与 `node:crypto` 等价实现，不损失功能。
-- 截至 2026-12-18，公开接口无法获取 API Key 明文、`tokenId`、账号总额度、剩余额度或 Credits 扣减。
-- Token Plan for Agent 的官方单位是 Credits；本插件当前只展示 Token 与调用次数，不把 Token 换算或改标为 Credits。
+- 截至 2026-12-18，公开接口无法获取 API Key 明文、`tokenId`、账号总额度、剩余额度或 Credit 扣减。
+- 当前账号使用 Token Plan for Agent（预付费），官方计费单位是 Credit；插件在卡片标注该套餐与 Credit 单位并提供控制台入口，但公开接口只返回调用次数与 Token，因此数值仍只展示真实 Token 与调用次数，不估算或伪造 Credit 额度。
 - 本环境未进行真实 MaaS 调用（缺少可用的 API Key 与 `tokenId`）；已完成离线自动化测试与 Magpie 沙箱加载验证。首次使用请在本机执行 `magpie plugin login antdigital-maas` 并按提示核对结果。
 
 ## 测试
