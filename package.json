@@ -1,0 +1,48 @@
+{
+  "name": "magpie-mayi-auth",
+  "version": "0.1.0",
+  "description": "Magpie / OpenCode provider plugin for Ant Digital MaaS",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "src",
+    "docs",
+    "README.md"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "antdigital",
+    "dtmaas",
+    "maas",
+    "auth",
+    "provider"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chu032425/magpie-mayi-auth.git"
+  },
+  "homepage": "https://github.com/chu032425/magpie-mayi-auth#readme",
+  "bugs": {
+    "url": "https://github.com/chu032425/magpie-mayi-auth/issues"
+  },
+  "scripts": {
+    "test": "node --test test/sign.test.mjs test/time.test.mjs test/openapi-client.test.mjs test/models.test.mjs test/usage.test.mjs test/plugin.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "magpie": {
+    "name": "蚂蚁数科 MaaS",
+    "summary": {
+      "zh": "蚂蚁数科 MaaS 模型与用量插件",
+      "en": "Ant Digital MaaS models and usage for Magpie"
+    }
+  }
+}

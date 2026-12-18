@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+.env
+.env.*
+*.log
+plugin-auth.json
+auth.json
+.DS_Store
+Thumbs.db
+
