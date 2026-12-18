@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = "magpie-mayi-auth";
-export const PACKAGE_VERSION = "0.1.0";
+export const PACKAGE_VERSION = "0.1.1";
 export const USER_AGENT = `${PACKAGE_NAME}/${PACKAGE_VERSION}`;
 
 export const PROVIDER_ID = "antdigital-maas";

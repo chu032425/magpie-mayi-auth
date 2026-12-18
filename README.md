@@ -15,6 +15,7 @@
 
 - 使用 MaaS API Key 接入 `https://maas-api.antdigital.com/v1`（OpenAI 兼容协议）。
 - 通过 API Key 动态拉取模型列表：以 `compatible-mode/v1/models` 为主列表，并用 `v1/models` 分页补全显示名、上下文/输出上限与发布日期。
+- 按模型 ID、显示名和接口能力字段识别模型类型，为图像、视频、语音合成与语音识别模型写入对应的 Magpie 能力，使其出现在供应商编辑器的“图像模型 / 视频模型 / 语音”分类中，而不是只落在“其他”分组。
 - 使用 AK/SK 本地生成 `HmacSHA1` 签名，调用 OpenAPI `antdigital.dtmaas.apikey.usage.query` 查询指定 API Key ID（`tokenId`）的用量。
 - 在 Magpie 卡片中展示最近 N 天的调用次数、总 Token、输入/输出/缓存 Token，以及按模型明细。
 - 仅在 Magpie 支持卡片操作时提供“打开用量页”和“打开 API Key 页”两个只读链接。
@@ -68,6 +69,13 @@ magpie plugin login antdigital-maas
 
 - 模型列表没有可靠的免费标记；`priceInfo` 缺失或单价为 `0.00` 都不能证明模型免费，因此插件不设置 `free: true`。
 - `priceInfo` 是人民币（CNY）/百万 Token 的阶梯价，不是 Credits 扣减，也不等同于 Magpie 按美元解释的 `cost`；插件不会把它写入模型 `cost`。
+
+### 关于模型分类
+
+- MaaS 的模型列表没有稳定的 `type` / `modalities` 字段，`capabilities` 当前也返回 `null`；插件使用保守的 ID/显示名规则分类，并在接口以后返回能力字段时优先采用接口数据。
+- 分类只影响 Magpie 的展示与调用入口，不改变实际模型 ID；请求仍发往 MaaS 的原始模型。
+- Magpie 目前通过模型 ID 识别“语音识别”模型。为使 `fun-asr-*`、`paraformer-*` 等不含 `transcribe` / `whisper` 的模型进入“语音转文字”，插件会在列表 ID 末尾追加 `-transcribe`，同时把 `api.id` 保持为真实 MaaS 模型 ID；实际请求不会带这个后缀。
+- Magpie 目前只从实时拉取的供应商列表或内置 preset 生成“嵌入模型 / 重排序模型”行，不读取插件提供的这两类模型。若把它们标成非对话模型会让它们从 Magpie 中完全消失，因此插件保留其可见性；`gte-rerank-*`、`text-embedding-*` 等仍会出现在供应商模型列表里，但可按模型 ID 在 `/v1/embeddings`、`/v1/rerank` 调用。
 
 ## 能力与限制
 

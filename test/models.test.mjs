@@ -413,6 +413,122 @@ test("mapCatalogToProviderModels uses fallback limits without a zero cost", () =
   assert.equal("free" in mapped["qwen3.8"], false);
 });
 
+test("mapCatalogToProviderModels classifies image and video models", () => {
+  const mapped = mapCatalogToProviderModels(
+    [
+      { id: "qwen-image-3.0-pro", name: "Qwen-Image-3.0-Pro" },
+      { id: "wan2.6-t2i", name: "Wan2.6-T2I" },
+      { id: "wan2.7-t2v", name: "Wan2.7-T2V" },
+      { id: "wan2.7-i2v", name: "Wan2.7-I2V" },
+      { id: "kling-v3-video-generation", name: "Kling Video 3.0" },
+    ],
+    {},
+  );
+
+  for (const id of ["qwen-image-3.0-pro", "wan2.6-t2i"]) {
+    assert.equal(mapped[id].capabilities.output.image, true);
+    assert.equal(mapped[id].capabilities.output.text, false);
+    assert.equal(mapped[id].capabilities.input.text, true);
+    assert.equal(mapped[id].capabilities.toolcall, false);
+  }
+  for (const id of [
+    "wan2.7-t2v",
+    "wan2.7-i2v",
+    "kling-v3-video-generation",
+  ]) {
+    assert.equal(mapped[id].capabilities.output.video, true);
+    assert.equal(mapped[id].capabilities.output.text, false);
+    assert.equal(mapped[id].capabilities.input.text, true);
+    assert.equal(mapped[id].capabilities.toolcall, false);
+  }
+});
+
+test("mapCatalogToProviderModels marks speech, embedding and rerank models", () => {
+  const mapped = mapCatalogToProviderModels(
+    [
+      { id: "lingdt-tts-cc-2.0", name: "LingDT-TTS-CC-2.0" },
+      { id: "fun-asr-realtime", name: "Fun-ASR 实时语音识别" },
+      { id: "text-embedding-v3", name: "Text Embedding v3" },
+      { id: "gte-rerank-v2", name: "深度文本重排序" },
+    ],
+    {},
+  );
+
+  assert.equal(mapped["lingdt-tts-cc-2.0"].capabilities.output.audio, true);
+  assert.equal(mapped["lingdt-tts-cc-2.0"].capabilities.output.text, false);
+
+  const asr = mapped["fun-asr-realtime-transcribe"];
+  assert.ok(asr);
+  assert.equal(asr.api.id, "fun-asr-realtime");
+  assert.equal(asr.name, "Fun-ASR 实时语音识别");
+  assert.equal(asr.capabilities.input.audio, true);
+  assert.equal(asr.capabilities.output.text, false);
+
+  for (const id of ["text-embedding-v3", "gte-rerank-v2"]) {
+    assert.equal(mapped[id].capabilities.input.text, true);
+    assert.equal(mapped[id].capabilities.output.text, true);
+    assert.equal(mapped[id].capabilities.output.image, false);
+    assert.equal(mapped[id].capabilities.output.audio, false);
+    assert.equal(mapped[id].capabilities.toolcall, false);
+  }
+});
+
+test("mapCatalogToProviderModels keeps chat models and marks vision input", () => {
+  const mapped = mapCatalogToProviderModels(
+    [
+      { id: "qwen3.8", name: "Qwen 3.8" },
+      { id: "ling-3.0-flash-vl", name: "Ling 3.0 Flash VL" },
+      { id: "lingdt-ocr-1.1", name: "LingDT-OCR-1.1" },
+    ],
+    {},
+  );
+
+  assert.equal(mapped["qwen3.8"].capabilities.input.text, true);
+  assert.equal(mapped["qwen3.8"].capabilities.output.text, true);
+  assert.equal(mapped["qwen3.8"].capabilities.input.image, false);
+  assert.equal(mapped["qwen3.8"].capabilities.toolcall, true);
+
+  for (const id of ["ling-3.0-flash-vl", "lingdt-ocr-1.1"]) {
+    assert.equal(mapped[id].capabilities.input.text, true);
+    assert.equal(mapped[id].capabilities.input.image, true);
+    assert.equal(mapped[id].capabilities.output.text, true);
+    assert.equal(mapped[id].capabilities.attachment, true);
+  }
+});
+
+test("mapCatalogToProviderModels honours explicit modality metadata", () => {
+  const mapped = mapCatalogToProviderModels(
+    [
+      {
+        id: "vendor-media-model",
+        name: "Vendor Media Model",
+        traits: {
+          capabilities: {
+            input: { text: true, image: false, audio: false, video: false, pdf: false },
+            output: { text: false, image: false, audio: false, video: true, pdf: false },
+          },
+        },
+      },
+      {
+        id: "vendor-retrieval-model",
+        name: "Vendor Retrieval Model",
+        traits: {
+          capabilities: {
+            input: { text: true },
+            output: { text: false },
+          },
+        },
+      },
+    ],
+    {},
+  );
+
+  assert.equal(mapped["vendor-media-model"].capabilities.output.video, true);
+  assert.equal(mapped["vendor-media-model"].capabilities.output.text, false);
+  assert.equal(mapped["vendor-retrieval-model"].capabilities.output.text, true);
+  assert.equal(mapped["vendor-retrieval-model"].capabilities.input.text, true);
+});
+
 test("formatModelError maps known errors and redacts arbitrary text", () => {
   assert.equal(
     formatModelError({ code: "API_KEY_INVALID" }),

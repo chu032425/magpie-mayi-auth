@@ -374,6 +374,38 @@ export const AntdigitalMaasPlugin = async (input = {}, options = {}) =>
 | `capabilities` | `capabilities` | 当前接口固定为 `null`，不代表不支持；不能据此臆断 |
 | `priceInfo` | 不直接映射为 `cost` | 原始价格以 CNY/百万 Token 分档返回 |
 
+#### 模型类型分类
+
+MaaS 主列表只有模型 ID，Anthropic 兼容列表当前也不返回可用的模态信息，因此插件需要在映射层补足 Magpie 所需的 `capabilities.input` / `capabilities.output`。分类按以下优先级进行：
+
+1. 接口返回的显式能力字段：`capabilities.input/output`、`modalities.input/output`、`input_modalities/output_modalities`，以及 `type`、`model_type`、`task`、`category`、`tags` 等提示字段。
+2. 模型 ID 与显示名的保守规则：
+   - 重排：`rerank` / `reranker`
+   - 嵌入：`embedding` / `embed` / `bge-` / `voyage-` / `gte-`
+   - 语音识别：`asr` / `paraformer` / `sensevoice` / `whisper` / `transcribe`
+   - 语音合成：`tts` / `cosyvoice` / `sambert` / `text-to-speech`
+   - 视频：`t2v` / `i2v` / `r2v` / `video` / `sora` / `seedance` / `kling` / `happyhorse` / `happywan` / `viggle` / `magi-2`
+   - 图像：`t2i` / `image` / `imagen` / `flux` / `seedream` / `z-image` 等
+3. 无法判断时保持普通对话模型，不虚构能力。
+
+能力映射结果：
+
+| 类型 | `capabilities.input` | `capabilities.output` | Magpie 中的位置 |
+| --- | --- | --- | --- |
+| 对话 | `text: true`（VL/OCR 模型另加 `image: true`） | `text: true` | 供应商模型列表 |
+| 图像生成 | `text: true` | `image: true`、`text: false` | 图像模型 |
+| 视频生成 | `text: true` | `video: true`、`text: false` | 视频模型 |
+| 语音合成 | `text: true` | `audio: true`、`text: false` | 文字转语音 |
+| 语音识别 | `audio: true` | 全部 `false`（非对话模型标记） | 语音转文字 |
+| 嵌入 | `text: true` | `text: true`（保持模型可见） | 供应商模型列表（见下方说明） |
+| 重排 | `text: true` | `text: true`（保持模型可见） | 供应商模型列表（见下方说明） |
+
+关于语音识别的 ID：Magpie 的 `catalog.ServesOf` 只按模型 ID 中的 `transcribe` / `whisper` 识别语音识别模型。`fun-asr-realtime`、`paraformer-realtime-v2` 等 ID 不含这些词，因此插件会在列表 ID 末尾追加 `-transcribe`，并把真实的 MaaS 模型 ID 写入 `api.id`。Magpie 请求上游时使用 `api.id`，所以不会把后缀发送给 MaaS；显示名称仍使用接口返回的 `display_name`。
+
+Magpie 目前会把“只输出图像/视频”的模型同时保留在对话模型列表中（其上游设计如此），插件只能保证它们同时出现在对应的图像/视频分类中，不能从对话列表强制移除。
+
+嵌入和重排模型有一个上游限制：Magpie 的供应商编辑器和网关只从“实时拉取的供应商列表 / 内置 preset”读取嵌入与重排模型，不会读取插件模型列表中的这两类模型。如果把这两类模型的输出标成“非对话”，它们会从 Magpie 中完全消失（既不显示在对话列表，也不会出现在嵌入/重排行）。因此插件保留它们的 `output.text`，让它们仍可见并可通过 ID 在 `/v1/embeddings`、`/v1/rerank` 路由，但无法把它们从“其他”移到独立的嵌入/重排行。
+
 关于定价：
 
 - Magpie 的模型 `cost` 是按**百万 Token 的美元价格**解释的，不能把 `priceValue=4.00`（CNY）直接写入 `cost`。
@@ -627,14 +659,14 @@ AK、SK、API Key、`tokenId` 不放入插件 options，也不从环境变量隐
 
 ### 7.1 自动化测试
 
-测试命令：`npm test`。共 68 项离线测试（6 个测试文件，均通过），不包含真实密钥，不要求安装 JDK 或任何 Java 工具。
+测试命令：`npm test`。共 72 项离线测试（6 个测试文件，均通过），不包含真实密钥，不要求安装 JDK 或任何 Java 工具。
 
 | 文件 | 数量 | 覆盖内容 |
 | --- | --- | --- |
 | `test/sign.test.mjs` | 6 | 参数排序、RFC 3986 编码、`+`/`:`/空格/`*`/`~`、空值剔除、`sign_type` 参与签名、Base64 输出、`req_time` 与 `req_msg_id` 格式、跨语言黄金向量 |
 | `test/time.test.mjs` | 8 | 10:02–10:18 对齐、整 5 分钟边界、当前时刻退一个区间、7 天默认与 90 天上限、最近 3 个自然月裁剪、月末日期、跨日、登录校验窗口 |
 | `test/openapi-client.test.mjs` | 14 | 签名 POST 与响应字段、`req_msg_id` 回退、HTTP 200 但 `result_code != OK`、非法 JSON、缺 `response`、401/403/429/500、`Retry-After`、超时、取消与重试中断、错误分类与脱敏 |
-| `test/models.test.mjs` | 11 | OpenAI 主列表去重、Anthropic 补全分页、游标重复、补全失败降级、401/403 与 429 重试、非法响应、字段映射、不写 `cost`/`free`、错误脱敏 |
+| `test/models.test.mjs` | 15 | OpenAI 主列表去重、Anthropic 补全分页、游标重复、补全失败降级、401/403 与 429 重试、非法响应、字段映射、不写 `cost`/`free`、图像/视频/语音/嵌入/重排分类、显式能力字段、错误脱敏 |
 | `test/usage.test.mjs` | 13 | 多页 `total`、snake_case/camelCase 字段、跨页去重、空页与非 Token 模型、后页失败保留部分结果、首页失败、页数上限截断、取消传播、数值 `0` 与 `null`、汇总文案、`aside` 窗口与“其他模型”、错误分类 |
 | `test/plugin.test.mjs` | 16 | 入口导出、options 归一化、provider 注册不覆盖、四项 prompt 与输入校验、登录双校验与凭证隔离、取消、loader、动态模型与 401/403 标记、usage 缓存与并发去重、错误保留登录态、缺失 metadata、卡片操作开关与 URL |
 
